@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>GRAVITY — Учебная практика</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Raleway:wght@700;800;900&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+  <style>
+    /* 02.2 CSS-токены */
+    :root {
+      --blue: #0e2ac5;
+      --display: "Raleway", sans-serif;      /* заголовки */
+      --sans: "Inter", sans-serif;           /* текст */
+      --mono: "JetBrains Mono", monospace;   /* метки, цифры */
+      --space: "Space Grotesk", sans-serif;  /* логотип */
+      --ink: #121526;
+
+      --bg-center: #ffffff;
+      --bg-mid: #ecefff;
+      --bg-edge: #c2d1ff;
+      --glass-bg: rgba(255, 255, 255, 0.62);
+      --glass-strong: rgba(255, 255, 255, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.85);
+      --glass-shadow: 0 20px 50px rgba(14, 42, 197, 0.08);
+      --scrim-bg: rgba(14, 42, 197, 0.22);
+      --danger-bg: #d32f2f;
+      --white: #ffffff;
+      --pill-hover: rgba(14, 42, 197, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: auto;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: var(--sans);
+      color: var(--ink);
+      overflow-x: hidden;
+      background: var(--bg-edge);
+      line-height: 1.5;
+    }
+
+    /* 01 & 02.3 Слои по z-index */
+    #gradient {
+      position: fixed;
+      inset: 0;
+      z-index: -10;
+      background: radial-gradient(circle at center, var(--bg-center), var(--bg-mid) 35%, var(--bg-edge));
+      transition: background 0.6s ease;
+    }
+
+    #webgl {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #webgl canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    main, footer {
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Адаптивная шапка с учётом safe-area */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      padding: max(16px, env(safe-area-inset-top)) clamp(16px, 4vw, 40px) 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    #scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: var(--scrim-bg);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    #scrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(380px, 92vw);
+      z-index: 50;
+      padding: max(24px, env(safe-area-inset-top)) clamp(18px, 4vw, 26px) max(24px, env(safe-area-inset-bottom));
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-left: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      transform: translateX(100%);
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+    }
+
+    #drawer.open {
+      transform: translateX(0);
+    }
+
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--bg-center);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 600;
+      color: var(--blue);
+      transition: opacity 0.45s ease;
+    }
+
+    #loader.leaving {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #cdn-error {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 200;
+      background: var(--danger-bg);
+      color: var(--white);
+      padding: 12px 16px;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    /* Логотип и HUD-кнопки */
+    .logo {
+      font-family: var(--space);
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      font-size: clamp(16px, 2.2vw, 20px);
+      color: var(--blue);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(8px, 1.5vw, 12px);
+    }
+
+    .hud-pill {
+      font-family: var(--mono);
+      font-size: clamp(11px, 1.4vw, 13px);
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    button.hud-pill:hover {
+      background: var(--glass-strong);
+      border-color: var(--blue);
+      transform: translateY(-1px);
+    }
+
+    button.hud-pill:active {
+      transform: translateY(0);
+    }
+
+    button.hud-pill.active {
+      background: var(--blue);
+      color: var(--white);
+      border-color: var(--blue);
+    }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 0.06em;
+    }
+
+    .palette-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .palette-list .hud-pill {
+      text-align: left;
+      padding: 11px 16px;
+    }
+
+    .debug-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 20px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .debug-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .debug-row label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+
+    .debug-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .reset-btn {
+      margin-top: auto;
+      color: var(--blue);
+      text-align: center;
+    }
+
+    /* Адаптивные контентные секции и стеклянные карточки */
+    section {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding: clamp(88px, 12vh, 120px) clamp(18px, 8vw, 120px) clamp(40px, 8vh, 80px);
+    }
+
+    .stage-card {
+      width: min(560px, 100%);
+      padding: clamp(22px, 4vw, 38px);
+      border-radius: clamp(22px, 3vw, 32px);
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .stage-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: clamp(11px, 1.3vw, 12px);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--pill-hover);
+    }
+
+    h1, h2 {
+      font-family: var(--display);
+      font-weight: 900;
+      font-size: clamp(2rem, 5.2vw, 4.2rem);
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    p {
+      font-family: var(--sans);
+      margin-top: 14px;
+      font-size: clamp(0.98rem, 1.5vw, 1.12rem);
+      line-height: 1.6;
+      opacity: 0.82;
+    }
+
+    /* 10.1 Reveal-анимация появления */
+    .reveal {
+      opacity: 0;
+      transform: translateY(42px);
+      filter: blur(8px);
+      transition:
+        opacity 1.3s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 1.3s cubic-bezier(0.16, 1, 0.3, 1),
+        filter 1.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .reveal.in {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    /* 10.2 Marquee — бесконечная лента */
+    .marquee {
+      overflow: hidden;
+      width: 100%;
+      padding: 18px 0;
+      font-family: var(--mono);
+      font-size: clamp(11px, 1.4vw, 13px);
+      letter-spacing: 0.06em;
+      opacity: 0.78;
+      border-top: 1px solid var(--glass-border);
+      border-bottom: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marquee 26s linear infinite;
+    }
+
+    .marquee-track span {
+      padding-right: 36px;
+    }
+
+    @keyframes marquee {
+      to {
+        transform: translateX(-50%);
+      }
+    }
+
+    /* Центрированный адаптивный футер */
+    footer {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      padding: 32px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 13px;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+
+    footer .marquee {
+      width: 100%;
+      max-width: 100vw;
+      overflow: hidden;
+      padding: 16px 0;
+    }
+
+    footer .footer-copy {
+      max-width: 600px;
+      margin: 8px auto 0;
+      text-align: center;
+    }
+
+    /* Адаптив для планшетов и смартфонов */
+    @media (max-width: 768px) {
+      section {
+        justify-content: flex-end;
+        align-items: center;
+        text-align: center;
+        padding-bottom: max(36px, env(safe-area-inset-bottom));
+      }
+
+      .stage-card {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 480px) {
+      header {
+        padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+      }
+
+      .logo {
+        padding: 7px 12px;
+        font-size: 14px;
+      }
+
+      .hud-pill {
+        padding: 7px 11px;
+        font-size: 11px;
+      }
+
+      .palette-list {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .palette-list .hud-pill:last-child {
+        grid-column: span 2;
+      }
+    }
+
+    /* 10.3 Доступность */
+    @media (prefers-reduced-motion: reduce) {
+      *, *:before, *:after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="cdn-error">Ошибка загрузки Three.js со всех CDN</div>
+  <div id="loader">0%</div>
+  <div id="gradient"></div>
+  <div id="webgl"></div>
+
+  <header>
+    <div class="logo">GRAVITY</div>
+    <div class="hud-group">
+      <div class="hud-pill interactive">
+        Прогресс: <span id="prog-val">0.00</span>
+      </div>
+      <button id="drawer-open" class="hud-pill interactive" type="button">Палитра</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="stage-card">
+        <span class="stage-tag">01 · Hero · 0.00 – 0.70</span>
+        <h1>Парение</h1>
+        <p>Шары парят в центре и реагируют на курсор мыши. Кликните по любому шару для отскока или прокрутите страницу вниз.</p>
+      </div>
+    </section>
+    <section class="reveal">
+      <div class="stage-card">
+        <span class="stage-tag">02 · Drop · 0.40 – 0.95</span>
+        <h2>Гравитация</h2>
+        <p>Включается гравитация, шары падают на невидимый пол и упруго отскакивают от границ экрана.</p>
+      </div>
+    </section>
+    <section class="reveal">
+      <div class="stage-card">
+        <span class="stage-tag">03 · Shape · 1.40 – 2.05</span>
+        <h2>Фигура</h2>
+        <p>Гравитация отключается, и упругие пружины стягивают все шары в объёмную форму сердца.</p>
+      </div>
+    </section>
+    <section class="reveal">
+      <div class="stage-card">
+        <span class="stage-tag">04–05 · Fly · 2.70 – 3.45</span>
+        <h2>Летят</h2>
+        <p>Сердце распадается, шары ускоряются прямо в камеру и плавно растворяются в пространстве.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="marquee">
+      <div class="marquee-track">
+        <span>THREE.JS R160 · CUSTOM PHYSICS SOLVER · SMOOTHSTEP PHASES · HSL PALETTE MORPHING ·</span>
+        <span>THREE.JS R160 · CUSTOM PHYSICS SOLVER · SMOOTHSTEP PHASES · HSL PALETTE MORPHING ·</span>
+      </div>
+    </div>
+    <div class="footer-center">
+      <div class="footer-title">GRAVITY · INTERACTIVE 3D</div>
+      <div class="footer-sub">Учебная практика · Web-анимация и Creative Coding</div>
+    </div>
+  </footer>
+
+  <!-- Затемнение и панель настроек -->
+  <div id="scrim"></div>
+  <aside id="drawer" aria-label="Настройки палитры и физики">
+    <div class="drawer-header">
+      <strong>ПАЛИТРЫ</strong>
+      <button id="drawer-close" class="hud-pill interactive" type="button">Esc ✕</button>
+    </div>
+    <div id="palette-buttons" class="palette-list">
+      <button class="hud-pill interactive active" data-palette="roseGold" type="button">Rose Gold (Blue)</button>
+      <button class="hud-pill interactive" data-palette="pinkBlush" type="button">Pink Blush</button>
+      <button class="hud-pill interactive" data-palette="voltLime" type="button">Volt Lime</button>
+      <button class="hud-pill interactive" data-palette="arcticBlue" type="button">Arctic Blue</button>
+      <button class="hud-pill interactive" data-palette="monochrome" type="button">Monochrome</button>
+    </div>
+
+    <div class="debug-box">
+      <strong>РЕЖИМ ОТЛАДКИ (ФИЗИКА)</strong>
+      <div class="debug-row">
+        <label for="dbg-gravity"><span>gravity</span><span id="val-gravity">0.011</span></label>
+        <input id="dbg-gravity" type="range" min="0.002" max="0.03" step="0.001" value="0.011">
+      </div>
+      <div class="debug-row">
+        <label for="dbg-restitution"><span>restitution</span><span id="val-restitution">0.35</span></label>
+        <input id="dbg-restitution" type="range" min="0.05" max="0.95" step="0.05" value="0.35">
+      </div>
+      <div class="debug-row">
+        <label for="dbg-repel"><span>mouseRepelForce</span><span id="val-repel">0.045</span></label>
+        <input id="dbg-repel" type="range" min="0.01" max="0.15" step="0.005" value="0.045">
+      </div>
+    </div>
+
+    <button id="palette-reset" class="hud-pill interactive reset-btn" type="button">
+      Reset (Rose Gold)
+    </button>
+  </aside>
+
+  <script>
+    window.__initGravityApp = function () {
+      const container = document.getElementById('webgl');
+      const loaderEl = document.getElementById('loader');
+      const progValEl = document.getElementById('prog-val');
+      const gradientEl = document.getElementById('gradient');
+
+      // 01. Состояние скролла и запуска
+      const control = {
+        progress: 0,
+        started: false
+      };
+
+      // Параметры физики (управляются ползунками из задания 14.5)
+      const physicsParams = {
+        gravity: 0.011,
+        restitution: 0.35,
+        mouseRepelForce: 0.045
+      };
+
+      // 03. Лоадер (синхронизатор первого рендера)
+      let ready = false;
+      let reportedReady = false;
+      let loaderValue = 0;
+      let done = false;
+      let lastTime = performance.now();
+
+      function loaderLoop(now) {
+        if (done) return;
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        const ceiling = ready ? 100 : 92;
+        loaderValue += (ceiling - loaderValue) * (ready ? 6 : 1.7) * dt;
+        if (loaderEl) loaderEl.textContent = Math.floor(loaderValue) + '%';
+
+        if (loaderValue >= 99.9 && ready) {
+          done = true;
+          if (loaderEl) loaderEl.textContent = '100%';
+          setTimeout(() => {
+            if (loaderEl) loaderEl.classList.add('leaving');
+          }, 140);
+          setTimeout(() => {
+            if (loaderEl) loaderEl.style.display = 'none';
+            control.started = true;
+          }, 520);
+          return;
+        }
+        requestAnimationFrame(loaderLoop);
+      }
+      requestAnimationFrame(loaderLoop);
+
+      // 08.2. Математика smoothstep
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const smoothstep = (a, b, x) => {
+        const t = clamp01((x - a) / (b - a));
+        return t * t * (3 - 2 * t);
+      };
+
+      // 09.1 + Задание 14.1. Палитры и генерация 5 оттенков
+      const ROLES = ['pastel', 'light', 'medium', 'deep', 'glass'];
+      const palettes = {
+        roseGold:   { color: '#2F69FF', bg: 'radial-gradient(circle at center, #ffffff, #ecefff 35%, #c2d1ff)' },
+        pinkBlush:  { color: '#FFC5C2', bg: 'radial-gradient(circle at center, #fff9f8, #ffeceb 35%, #ffd2cf)' },
+        voltLime:   { color: '#E1FC03', bg: 'radial-gradient(circle at center, #fcffeb, #f3facc 35%, #e5f58c)' },
+        arcticBlue: { color: '#96E5FF', bg: 'radial-gradient(circle at center, #f5fcff, #e0f6ff 35%, #b8ebff)' },
+        monochrome: {
+          color: '#666666',
+          bg: 'radial-gradient(circle at center, #ffffff, #eaeaea 35%, #cccccc)',
+          custom: {
+            pastel: '#cccccc',
+            light:  '#999999',
+            medium: '#666666',
+            deep:   '#000000',
+            glass:  '#333333'
+          }
+        }
+      };
+
+      function getDynamicColors(paletteObj) {
+        if (paletteObj.custom) {
+          return {
+            pastel: new THREE.Color(paletteObj.custom.pastel),
+            light:  new THREE.Color(paletteObj.custom.light),
+            medium: new THREE.Color(paletteObj.custom.medium),
+            deep:   new THREE.Color(paletteObj.custom.deep),
+            glass:  new THREE.Color(paletteObj.custom.glass)
+          };
+        }
+        const base = new THREE.Color(paletteObj.color);
+        return {
+          pastel: base.clone().offsetHSL(0.00, -0.15,  0.22),
+          light:  base.clone().offsetHSL(0.02, -0.05,  0.12),
+          medium: base.clone(),
+          deep:   base.clone().offsetHSL(-0.02, 0.10, -0.18),
+          glass:  base.clone().offsetHSL(0.03,  0.05,  0.08)
+        };
+      }
+
+      let currentPaletteKey = 'roseGold';
+      let palHero = getDynamicColors(palettes.roseGold);
+      const palLime = getDynamicColors(palettes.voltLime);
+      const palPink = getDynamicColors(palettes.pinkBlush);
+      const curPal = getDynamicColors(palettes.roseGold);
+
+      // 05–06. Инициализация сцены, света, геометрии и шаров
+      let scene, camera, renderer;
+      let balls = [];
+      let ballMeshes = [];
+      let viewportWidth = 10;
+      let viewportHeight = 10;
+
+      function assignHeartTargets() {
+        const count = balls.length;
+        if (!count) return;
+        const isNarrow = viewportWidth < viewportHeight;
+        const scale = Math.min(viewportWidth, viewportHeight) * (isNarrow ? 0.026 : 0.024);
+        const yOffset = isNarrow ? 3.2 : 2.0;
+
+        for (let i = 0; i < count; i++) {
+          const t = (i / count) * Math.PI * 2;
+          const layer = 0.45 + 0.55 * Math.sqrt((i % 7) / 6);
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+          const zJitter = ((i % 5) - 2) * 0.16;
+          balls[i].shapeTarget.set(hx * scale * layer, (hy + yOffset) * scale * layer, zJitter);
+        }
+      }
+
+      function updateActivePaletteButton(key) {
+        document.querySelectorAll('[data-palette]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-palette') === key);
+        });
+      }
+
+      function initScene(paletteKey = 'roseGold') {
+        if (renderer) {
+          renderer.dispose();
+          if (renderer.domElement && renderer.domElement.parentNode) {
+            renderer.domElement.parentNode.removeChild(renderer.domElement);
+          }
+        }
+        balls = [];
+        ballMeshes = [];
+
+        currentPaletteKey = paletteKey;
+        updateActivePaletteButton(paletteKey);
+        palHero = getDynamicColors(palettes[paletteKey]);
+        if (gradientEl) {
+          gradientEl.style.background = palettes[paletteKey].bg;
+        }
+
+        const w = container.clientWidth || window.innerWidth;
+        const h = container.clientHeight || window.innerHeight;
+        const mobile = w < 768;
+
+        // 5.1. Инициализация
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 100);
+        camera.position.set(0, 0, mobile ? 12.5 : 11);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        viewportHeight = 2 * Math.tan(THREE.MathUtils.degToRad(38 / 2)) * camera.position.z;
+        viewportWidth = viewportHeight * (w / h);
+
+        // 5.2. Свет — четыре источника
+        const hemi = new THREE.HemisphereLight(0xffffff, palHero.deep, 1.6);
+        scene.add(hemi);
+
+        const key = new THREE.DirectionalLight(0xffffff, 1.4);
+        key.position.set(5, 8, 7);
+        key.castShadow = true;
+        key.shadow.mapSize.set(2048, 2048);
+        Object.assign(key.shadow.camera, {
+          near: 0.5, far: 30, left: -8, right: 8, top: 8, bottom: -8
+        });
+        key.shadow.bias = -0.0003;
+        key.shadow.radius = 12;
+        scene.add(key);
+
+        const rim = new THREE.DirectionalLight(0xffffff, 1.25);
+        rim.position.set(-6, 4, -6);
+        scene.add(rim);
+
+        const front = new THREE.DirectionalLight(0xffffff, 0.4);
+        front.position.set(0, -2, 8);
+        scene.add(front);
+
+        // 6.1. Одна геометрия — много мешей
+        const n = mobile ? 54 : 96;
+        const geometry = new THREE.SphereGeometry(1, 48, 48);
+
+        for (let i = 0; i < n; i++) {
+          let radius = 0.33;
+          const r = Math.random();
+          if (r < 0.3) radius = 0.27 + Math.random() * 0.12;
+          else if (r < 0.8) radius = 0.42 + Math.random() * 0.18;
+          else radius = 0.66 + Math.random() * 0.21;
+
+          const isGlass = Math.random() < 0.22;
+          const role = isGlass ? 'glass' : ROLES[i % 4];
+          const color = palHero[role].clone();
+
+          const material = isGlass
+            ? new THREE.MeshPhysicalMaterial({
+                color,
+                roughness: 0.08,
+                clearcoat: 1,
+                transmission: mobile ? 0.35 : 0.95,
+                ior: 1.485,
+                thickness: 2.2,
+                attenuationColor: color.clone(),
+                attenuationDistance: 1,
+                emissive: color.clone(),
+                emissiveIntensity: 0.12,
+                transparent: true,
+                opacity: 1
+              })
+            : new THREE.MeshPhysicalMaterial({
+                color,
+                roughness: 0.44,
+                metalness: 0,
+                clearcoat: 0.24,
+                clearcoatRoughness: 0.35,
+                emissive: color.clone(),
+                emissiveIntensity: 0.08,
+                transparent: true,
+                opacity: 1
+              });
+
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.castShadow = !isGlass;
+          mesh.receiveShadow = !isGlass;
+          mesh.scale.setScalar(radius);
+
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.random() * 2.4;
+          mesh.position.set(
+            Math.cos(angle) * dist,
+            Math.sin(angle) * dist + (mobile ? 0.8 : 0),
+            (Math.random() - 0.5) * 2.4
+          );
+
+          scene.add(mesh);
+
+          const ballObj = {
+            id: i,
+            mesh,
+            material,
+            role,
+            isGlass,
+            radius,
+            visualScale: radius,
+            mass: Math.pow(radius, 3),
+            position: mesh.position,
+            velocity: new THREE.Vector3(),
+            shapeTarget: new THREE.Vector3(),
+            flyLocal: 0.8 + Math.random() * 0.6
+          };
+
+          mesh.userData.ball = ballObj;
+          balls.push(ballObj);
+          ballMeshes.push(mesh);
+        }
+
+        assignHeartTargets();
+      }
+
+      initScene('roseGold');
+
+      // 8.3. Мышь в 3D
+      const mousePos = new THREE.Vector2(99, 99);
+      const mouseProjVec = new THREE.Vector3();
+      const mouseWorld3D = new THREE.Vector3(99, 99, 0);
+      let mouseActive = false;
+
+      window.addEventListener('pointermove', (e) => {
+        mousePos.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mousePos.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        mouseActive = true;
+      });
+
+      window.addEventListener('pointerleave', () => {
+        mouseActive = false;
+        mouseWorld3D.set(99, 99, 0);
+      });
+
+      // Задание 14.2: отскок шара от курсора при клике (Raycaster + импульс)
+      const raycaster = new THREE.Raycaster();
+      const clickNdc = new THREE.Vector2();
+      const clickImpulse = new THREE.Vector3();
+
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.interactive') || e.target.closest('#drawer')) return;
+        if (!camera || !ballMeshes.length) return;
+
+        clickNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+        clickNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(clickNdc, camera);
+
+        const hits = raycaster.intersectObjects(ballMeshes, false);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          const ball = hit.object.userData.ball;
+          if (ball) {
+            clickImpulse.subVectors(ball.position, hit.point);
+            if (clickImpulse.lengthSq() < 0.0001) {
+              clickImpulse.copy(raycaster.ray.direction);
+            }
+            clickImpulse.normalize();
+            ball.velocity.addScaledVector(clickImpulse, 0.38);
+            ball.velocity.y += 0.14;
+          }
+        }
+      });
+
+      // Скролл, stage-градиент и инерционный wheel
+      let scrollTarget = window.scrollY;
+      let scrollActual = window.scrollY;
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (!prefersReduced) {
+        window.addEventListener('wheel', (e) => {
+          const drawer = document.getElementById('drawer');
+          if (drawer && drawer.classList.contains('open')) return;
+          e.preventDefault();
+          const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+          scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget + e.deltaY));
+        }, { passive: false });
+      }
+
+      window.addEventListener('scroll', () => {
+        if (prefersReduced || Math.abs(window.scrollY - scrollActual) > 2) {
+          scrollTarget = scrollActual = window.scrollY;
+        }
+        control.progress = window.scrollY / Math.max(window.innerHeight, 1);
+        if (progValEl) progValEl.textContent = control.progress.toFixed(2);
+
+        if (gradientEl) {
+          if (currentPaletteKey === 'monochrome') {
+            gradientEl.style.background = palettes.monochrome.bg;
+          } else if (control.progress > 2.2) {
+            gradientEl.style.background = palettes.pinkBlush.bg;
+          } else if (control.progress > 1.1) {
+            gradientEl.style.background = palettes.voltLime.bg;
+          } else {
+            gradientEl.style.background = palettes[currentPaletteKey].bg;
+          }
+        }
+      }, { passive: true });
+
+      // 11. ResizeObserver на #webgl
+      const resizeObserver = new ResizeObserver(() => {
+        if (!renderer || !camera) return;
+        const w = container.clientWidth || window.innerWidth;
+        const h = container.clientHeight || window.innerHeight;
+        const mobile = w < 768;
+        camera.aspect = w / h;
+        camera.position.z = mobile ? 12.5 : 11;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+
+        viewportHeight = 2 * Math.tan(THREE.MathUtils.degToRad(38 / 2)) * camera.position.z;
+        viewportWidth = viewportHeight * camera.aspect;
+        assignHeartTargets();
+      });
+      resizeObserver.observe(container);
+
+      // 09 & 12. Управление Drawer, палитры и ползунки отладки
+      const drawerEl = document.getElementById('drawer');
+      const scrimEl = document.getElementById('scrim');
+      const openBtn = document.getElementById('drawer-open');
+      const closeBtn = document.getElementById('drawer-close');
+      const resetBtn = document.getElementById('palette-reset');
+
+      function setDrawerOpen(open) {
+        if (!drawerEl || !scrimEl) return;
+        drawerEl.classList.toggle('open', open);
+        scrimEl.classList.toggle('open', open);
+      }
+
+      if (openBtn) openBtn.addEventListener('click', () => setDrawerOpen(true));
+      if (closeBtn) closeBtn.addEventListener('click', () => setDrawerOpen(false));
+      if (scrimEl) scrimEl.addEventListener('click', () => setDrawerOpen(false));
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setDrawerOpen(false);
+      });
+
+      document.querySelectorAll('[data-palette]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-palette');
+          if (palettes[key]) initScene(key);
+        });
+      });
+
+      // Привязка ползунков режима отладки (Задание 14.5)
+      const dbgGravity = document.getElementById('dbg-gravity');
+      const valGravity = document.getElementById('val-gravity');
+      const dbgRestitution = document.getElementById('dbg-restitution');
+      const valRestitution = document.getElementById('val-restitution');
+      const dbgRepel = document.getElementById('dbg-repel');
+      const valRepel = document.getElementById('val-repel');
+
+      if (dbgGravity) {
+        dbgGravity.addEventListener('input', (e) => {
+          physicsParams.gravity = parseFloat(e.target.value);
+          if (valGravity) valGravity.textContent = physicsParams.gravity.toFixed(3);
+        });
+      }
+      if (dbgRestitution) {
+        dbgRestitution.addEventListener('input', (e) => {
+          physicsParams.restitution = parseFloat(e.target.value);
+          if (valRestitution) valRestitution.textContent = physicsParams.restitution.toFixed(2);
+        });
+      }
+      if (dbgRepel) {
+        dbgRepel.addEventListener('input', (e) => {
+          physicsParams.mouseRepelForce = parseFloat(e.target.value);
+          if (valRepel) valRepel.textContent = physicsParams.mouseRepelForce.toFixed(3);
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          physicsParams.gravity = 0.011;
+          physicsParams.restitution = 0.35;
+          physicsParams.mouseRepelForce = 0.045;
+          if (dbgGravity) dbgGravity.value = '0.011';
+          if (valGravity) valGravity.textContent = '0.011';
+          if (dbgRestitution) dbgRestitution.value = '0.35';
+          if (valRestitution) valRestitution.textContent = '0.35';
+          if (dbgRepel) dbgRepel.value = '0.045';
+          if (valRepel) valRepel.textContent = '0.045';
+          initScene('roseGold');
+        });
+      }
+
+      // 10.1. Reveal через IntersectionObserver
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add('in');
+            observer.unobserve(e.target);
+          }
+        });
+      }, { threshold: 0.3 });
+
+      document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+      // 07. Самописный физический солвер и цикл рендера
+      const diff = new THREE.Vector3();
+      const n = new THREE.Vector3();
+      const relVel = new THREE.Vector3();
+
+      function simulateAndRender(now) {
+        requestAnimationFrame(simulateAndRender);
+
+        // 8.4. Плавный скролл
+        if (!prefersReduced && Math.abs(scrollTarget - scrollActual) > 0.1) {
+          scrollActual += (scrollTarget - scrollActual) * 0.09;
+          window.scrollTo(0, scrollActual);
+        }
+
+        const time = now * 0.001;
+        const p = control.progress;
+
+        // 8.2. Коэффициенты фаз через smoothstep
+        const dropF = smoothstep(0.4, 0.95, p);
+        const shapeF = smoothstep(1.4, 2.05, p) * (1 - smoothstep(2.55, 3, p));
+        const flyF = smoothstep(2.7, 3.45, p);
+        const heroF = 1 - Math.max(dropF, shapeF, flyF);
+
+        // 9.2. Перекраска без пересоздания
+        if (currentPaletteKey === 'monochrome') {
+          for (const role of ROLES) {
+            curPal[role].copy(palHero[role]);
+          }
+        } else {
+          const bLime = smoothstep(0.8, 1.6, p) * (1 - smoothstep(2.0, 2.7, p));
+          const bPink = smoothstep(1.8, 2.6, p);
+          for (const role of ROLES) {
+            curPal[role].copy(palHero[role])
+              .lerp(palLime[role], bLime)
+              .lerp(palPink[role], bPink);
+          }
+        }
+
+        // 8.3. Мышь в 3D (лучевое пересечение плоскости z = 0)
+        if (mouseActive) {
+          mouseProjVec.set(mousePos.x, mousePos.y, 0.5).unproject(camera);
+          const dir = mouseProjVec.sub(camera.position).normalize();
+          const distance = -camera.position.z / dir.z;
+          mouseWorld3D.copy(camera.position).add(dir.multiplyScalar(distance));
+        }
+
+        const damping = 0.94;
+        const cluster = 0.012;
+        const shapeScale = 0.58;
+        const floorY = -viewportHeight * 0.5;
+        const wallX = viewportWidth * 0.5;
+
+        // 7.2 & 7.3. Применение сил
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+
+          b.velocity.multiplyScalar(damping);
+
+          if (heroF > 0.001) {
+            b.velocity.y += Math.sin(time + b.id) * 0.0004 * b.radius * heroF;
+            b.velocity.x += Math.cos(time * 0.9 + b.id) * 0.0004 * b.radius * heroF;
+            b.velocity.addScaledVector(b.position, -cluster * heroF);
+          }
+
+          const gravWeight = dropF * (1 - shapeF) * (1 - flyF);
+          if (gravWeight > 0.001) {
+            b.velocity.y -= physicsParams.gravity * gravWeight;
+          }
+
+          if (shapeF > 0.001) {
+            diff.subVectors(b.shapeTarget, b.position);
+            b.velocity.addScaledVector(diff, 0.06 * shapeF);
+          }
+
+          if (flyF > 0.001) {
+            b.velocity.z += 0.05 * flyF * b.flyLocal;
+            b.velocity.x += b.position.x * 0.004 * flyF;
+            b.velocity.y += b.position.y * 0.004 * flyF;
+          }
+
+          if (mouseActive && flyF < 0.5) {
+            diff.subVectors(b.position, mouseWorld3D);
+            const distSq = diff.lengthSq();
+            const repelR = 2.4 + b.visualScale;
+            if (distSq < repelR * repelR && distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const impulse = (1 - dist / repelR) * physicsParams.mouseRepelForce;
+              b.velocity.addScaledVector(diff.normalize(), impulse);
+            }
+          }
+
+          b.position.addScaledVector(b.velocity, 1);
+
+          const target = b.radius * (1 - (1 - shapeScale) * shapeF);
+          b.visualScale += (target - b.visualScale) * 0.12;
+          b.mesh.scale.setScalar(b.visualScale);
+
+          if (flyF < 0.4) {
+            const minY = floorY + b.visualScale;
+            if (b.position.y < minY) {
+              b.position.y = minY;
+              if (b.velocity.y < 0) b.velocity.y *= -physicsParams.restitution;
+            }
+            const maxX = wallX - b.visualScale;
+            if (b.position.x < -maxX) {
+              b.position.x = -maxX;
+              if (b.velocity.x < 0) b.velocity.x *= -physicsParams.restitution;
+            } else if (b.position.x > maxX) {
+              b.position.x = maxX;
+              if (b.velocity.x > 0) b.velocity.x *= -physicsParams.restitution;
+            }
+          }
+
+          b.material.color.copy(curPal[b.role]);
+          b.material.emissive.copy(curPal[b.role]);
+          if (b.isGlass && b.material.attenuationColor) {
+            b.material.attenuationColor.copy(curPal[b.role]);
+          }
+
+          const fadeOut = clamp01(1 - smoothstep(4.5, 10.2, b.position.z));
+          b.material.opacity = fadeOut;
+          b.mesh.visible = fadeOut > 0.01;
+        }
+
+        // 7.4. Коллизии: 4 под-шага
+        const bounciness = 0.02;
+        const collideScale = 0.85;
+
+        for (let step = 0; step < 4; step++) {
+          for (let i = 0; i < balls.length; i++) {
+            const a = balls[i];
+            if (!a.mesh.visible) continue;
+
+            for (let j = i + 1; j < balls.length; j++) {
+              const b = balls[j];
+              if (!b.mesh.visible) continue;
+
+              diff.subVectors(b.position, a.position);
+              const dist = diff.length();
+              const min = a.visualScale + b.visualScale;
+
+              if (dist < min && dist > 0.0001) {
+                n.copy(diff).divideScalar(dist);
+                const overlap = min - dist;
+
+                const total = a.mass + b.mass;
+                a.position.addScaledVector(n, -overlap * (b.mass / total) * collideScale);
+                b.position.addScaledVector(n, overlap * (a.mass / total) * collideScale);
+
+                relVel.subVectors(b.velocity, a.velocity);
+                const along = relVel.dot(n);
+                if (along < 0) {
+                  const impulse = -(1 + bounciness) * along / (1 / a.mass + 1 / b.mass);
+                  a.velocity.addScaledVector(n, -impulse / a.mass);
+                  b.velocity.addScaledVector(n, impulse / b.mass);
+                }
+              }
+            }
+          }
+        }
+
+        renderer.render(scene, camera);
+
+        if (!reportedReady) {
+          reportedReady = true;
+          ready = true;
+        }
+      }
+
+      requestAnimationFrame(simulateAndRender);
+    };
+  </script>
+
+  <script>
+    (function () {
+      var urls = [
+        'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js',
+        'https://unpkg.com/three@0.160.0/build/three.min.js',
+        'https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js'
+      ];
+      var i = 0;
+
+      function tryNext() {
+        if (i >= urls.length) {
+          var banner = document.getElementById('cdn-error');
+          if (banner) banner.style.display = 'block';
+          return;
+        }
+        var s = document.createElement('script');
+        s.src = urls[i++];
+        s.onload = () => window.__initGravityApp && window.__initGravityApp();
+        s.onerror = tryNext;
+        document.head.appendChild(s);
+      }
+      tryNext();
+    })();
+  </script>
+</body>
+</html>
